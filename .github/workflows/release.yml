@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+  packages: write
+
+env:
+  APP_DIR: coolapk-mygo/app-nsgo
+  IMAGE: ghcr.io/xiaomengxinx/mygoolapk-mcp
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out release files
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read source revision and release notes
+        id: source
+        run: |
+          sha=$(cat SOURCE)
+          if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Set SOURCE to the full MyGoolApk commit SHA before tagging."
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          cp "release-notes/$GITHUB_REF_NAME.md" "$RUNNER_TEMP/notes.md"
+          printf '\n[MyGoolApk 源码](https://github.com/XiaoMengXinX/MyGoolApk/tree/%s/cmd/mygoolapk-mcp)\n' "$sha" >> "$RUNNER_TEMP/notes.md"
+
+      - name: Check out MyGoolApk
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: XiaoMengXinX/MyGoolApk
+          ref: ${{ steps.source.outputs.sha }}
+          path: ${{ env.APP_DIR }}
+          persist-credentials: false
+
+      - name: Set up workspace
+        uses: ./coolapk-mygo/app-nsgo/.github/actions/setup-workspace
+        with:
+          app-dir: ${{ env.APP_DIR }}
+          coolapk-api-deploy-key: ${{ secrets.COOLAPK_API_DEPLOY_KEY }}
+
+      - name: Check MCP
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          go vet ./cmd/mygoolapk-mcp
+          go test ./cmd/mygoolapk-mcp
+
+      - name: Build release binaries
+        run: sh scripts/build.sh "$APP_DIR" "$GITHUB_REF_NAME"
+
+      - name: Publish multi-platform image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --driver docker-container --use
+          docker buildx build --platform linux/amd64,linux/arm64 \
+            --tag "$IMAGE:$GITHUB_REF_NAME" --tag "$IMAGE:latest" \
+            --label "org.opencontainers.image.version=$GITHUB_REF_NAME" \
+            --file Dockerfile --push dist
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --title "MyGoolApk-MCP $GITHUB_REF_NAME" \
+            --notes-file "$RUNNER_TEMP/notes.md" dist/mygoolapk-mcp-* dist/SHA256SUMS
