@@ -83,7 +83,7 @@ codex mcp add coolapk -- "$HOME/.local/bin/mygoolapk-mcp"
 | `get_ratings` | 话题或数码产品的星级分布、近30天评分、评分趋势和打分记录，数码产品可分别查看机主和全部用户 |
 | `list_channels` | 首页、数码和发现页的频道url |
 | `get_page` | 读取频道、话题tab、排行榜等服务端列表 |
-| `open_link` | 按链接类型打开酷安或coolapk1s链接 |
+| `open_link` | 打开酷安或coolapk1s链接，支持搜索结果和列表翻页 |
 | `get_image` | 以App的身份下载酷安图片，作为图片内容返回，可选缩略图、中图或原图 |
 | `check_update` | 查询MyGoolApk-MCP的最新正式版和更新说明 |
 
@@ -95,6 +95,8 @@ codex mcp add coolapk -- "$HOME/.local/bin/mygoolapk-mcp"
 
 用`get_replies`查询`{"id":"123","sort":"smart","keyword":"链接 提取码"}`，可合并楼主和热门评论各一页，按评论ID去重，保留含「链接」或「提取码」的评论串。省略`keyword`即可浏览这两组评论。关键词检索覆盖本次读取的评论和随附楼中楼，更多楼中楼用`get_reply_thread`传入`reply_id`和`keyword`继续查。
 
+用`get_replies`查询投票观点时，传入`{"id":"123","of":"opinions"}`即可。投票观点只支持默认顺序`recent`。
+
 ### 评分和价格
 
 数码产品请先用`search`按`type=product`搜索，拿到`product_id`后调用`get_ratings`。默认查看机主评分，传入`audience=everyone`可查看全部用户评分。按话题名查询时只提供全部用户评分。
@@ -103,7 +105,9 @@ codex mcp add coolapk -- "$HOME/.local/bin/mygoolapk-mcp"
 
 ### 翻页和图片
 
-列表末尾出现`cursor`时，保留其他参数，把它原样传回同一工具即可翻页。`get_page`接受其他工具返回的列表URL，也可传入`headline`读取头条。
+列表末尾出现`cursor`时，保留其他参数，把它原样传回同一工具即可翻页。用`open_link`打开搜索结果或列表时，翻页要传入原来的`url`和上一页返回的`cursor`。服务重启后也可以用保存的`cursor`继续读取评论。
+
+`get_page`接受其他工具返回的列表URL，也可传入`headline`读取头条。
 
 查看图片时使用`get_image`，它会带上酷安CDN要求的User-Agent。默认请求中图，也可以选择`thumb`或`original`。单张图片上限为5MiB。
 
@@ -130,7 +134,7 @@ docker run -d --name mygoolapk-mcp \
   -p 127.0.0.1:18765:18765 \
   -e MYGOOLAPK_MCP_TOKEN \
   -v mygoolapk-mcp:/data \
-  ghcr.io/xiaomengxinx/mygoolapk-mcp:v0.1.0
+  ghcr.io/xiaomengxinx/mygoolapk-mcp:v0.1.1
 ```
 
 客户端连接`http://127.0.0.1:18765/mcp`，请求头为`Authorization: Bearer <token>`。服务会拒绝带有`Origin`的浏览器请求。以Pi为例，在能读取上述环境变量的终端执行以下命令。

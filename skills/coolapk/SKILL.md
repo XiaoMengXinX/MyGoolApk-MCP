@@ -10,6 +10,7 @@ description: 通过MyGoolApk-MCP查询酷安公开内容。用户要求搜索酷
 ## 找帖子和教程
 
 - 给了酷安或coolapk1s链接时，提取链接交给`open_link`。已知帖子ID用`get_feed`。工具里的ID按字符串传入。
+- 用`open_link`打开搜索结果或列表后，继续翻页时把原来的`url`和上一页返回的`cursor`一起传给`open_link`。
 - 搜教程可用`search`，例如`{"query":"一加 续航 优化","sort":"hot","strict":true,"compact":true}`。找更新进展用`sort="dateline"`。限定范围时按需传入`product_id`、`uid`或`topic`之一，关键词聚焦具体问题。
 - `strict`要求本页帖子标题、正文和作者名合起来包含全部词。已知属于某机型的帖子可能没写机型名，结果少时可以去掉机型词或关闭严格匹配。精简结果只用来选帖，引用前读原文。疑似广告是短语提示，核对语境后再判断。
 - 向用户展示帖子、话题、用户或产品时，沿用工具返回的`https://www.coolapk1s.com`分享链接。引用具体评论时保留`rid`并写明评论ID，网页可能只打开原帖。
@@ -17,7 +18,7 @@ description: 通过MyGoolApk-MCP查询酷安公开内容。用户要求搜索酷
 
 ## 查楼主补充和反馈
 
-- 用`get_replies`传`{"id":"123","sort":"smart"}`一次获取楼主和热门评论各一页。需要更广的时间范围时，改用`recent`或`latest`。问题的回答用`of="answers"`，投票观点用`of="opinions"`。
+- 用`get_replies`传`{"id":"123","sort":"smart"}`一次获取楼主和热门评论各一页。需要更广的时间范围时，改用`recent`或`latest`。问题的回答用`of="answers"`。投票观点用`of="opinions"`，省略`sort`，只支持默认顺序`recent`。
 - 找下载地址可给评论查询加`"keyword":"链接 提取码 网盘"`。任一词命中即可。结果可能保留父评论作为上下文，核对实际发言人和楼主标记。需要展开时用`get_reply_thread`传父评论的`reply_id`，也可传`keyword`。
 - 过滤范围是本次返回的评论和随附楼中楼。按需要原样传回同一工具的`cursor`，保持其余参数不变。切换条件从第一页开始。空页仍可能有后续结果。只读了部分页面时，说明已查范围，区分楼主说法和其他用户的反馈。
 
